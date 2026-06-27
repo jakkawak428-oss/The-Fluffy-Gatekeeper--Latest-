@@ -1,0 +1,22 @@
+export declare let version: string;
+export declare const SJCSD_SERVER = "1282698582121644102";
+export declare const NEW_SJCSD_SERVER = "1483630182387421236";
+export declare const FFF_SERVER = "1338528968080494675";
+export declare const SJCSD_ROLE = "1425643978593669230";
+export declare const VERIFIED_ROLE = "1342288774423384196";
+export declare const MODERATOR_ROLE = "1353092380575924255";
+export declare const WELCOME_CHANNEL = "1353163693931630604";
+export declare const PENDING_APPLICATIONS = "1386437055717834862";
+export declare const GENERAL_CHANNEL = "1338528968080494680";
+export declare const VENT_CHANNEL = "1340435150743277600";
+export declare const ARCHIVE_CATEGORY = "1361174913918177390";
+export declare const ARCHIVE_CATEGORY_2 = "1485389087744721157";
+export declare const ELIJAHS_USER_ID = "1127424550037094532";
+export declare const ALEX_USER_ID = "1345467955042979972";
+export declare const KARLY_USER_ID = "848369965282623510";
+export declare const PAINT_USER_ID = "1474517292959269147";
+export declare const LUCA_USER_ID = "1025089444371505323";
+export declare const WAARD_USER_ID = "1076260899305820250";
+export declare const THINGY_USER_ID = "1317923225925193861";
+export declare const JACK_USER_ID = "1135341179890831483";
+//# sourceMappingURL=serverConfig.d.ts.map

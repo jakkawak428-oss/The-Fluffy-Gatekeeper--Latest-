@@ -1,4 +1,4 @@
-export let version = "1.2.5";
+export let version = "1.2.7";
 
 // Servers
 
@@ -20,6 +20,8 @@ export const GENERAL_CHANNEL = "1338528968080494680";
 export const VENT_CHANNEL = "1340435150743277600";
 export const ARCHIVE_CATEGORY = "1361174913918177390";
 export const ARCHIVE_CATEGORY_2 = "1485389087744721157";
+export const FREAK_ZONE = "1448010429287764049";
+export const LOG_CHANNEL = "1396652933545984071";
 
 // Users
 
@@ -30,3 +32,4 @@ export const PAINT_USER_ID = "1474517292959269147";
 export const LUCA_USER_ID = "1025089444371505323";
 export const WAARD_USER_ID = "1076260899305820250";
 export const THINGY_USER_ID = "1317923225925193861";
+export const JACK_USER_ID = "1135341179890831483";

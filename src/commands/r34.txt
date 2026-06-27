@@ -1,0 +1,95 @@
+import { SlashCommandBuilder, ChatInputCommandInteraction } from "discord.js"
+import * as config from "../config/serverConfig"
+import axios from "axios"
+import * as path from "path"
+
+export const command = new SlashCommandBuilder()
+    .setName('r34')
+    .setDescription(`Retrieves a random post off Rule 34. (NSFW)`)
+
+export async function execute(interaction: ChatInputCommandInteraction) {
+    if (!interaction.guild) return
+    if (interaction.guild.id !== config.FFF_SERVER) return
+    if (interaction.channelId !== "1448010429287764049") {
+        await interaction.reply({ content: "You can't use this command outside of <#1448010429287764049>.", ephemeral: true })
+        return
+    }
+
+    await interaction.deferReply()
+
+    const R34_USERID = process.env.R34_USERID
+    const R34_API_KEY = process.env.R34_API_KEY
+
+    if (!R34_USERID || !R34_API_KEY) {
+        await interaction.editReply("An error occured: Rule 34 credentials are not present or invalid.")
+        return
+    }
+
+    try {
+        const resp = await axios.get("https://api.rule34.xxx/index.php", {
+            params: {
+                page: "dapi",
+                s: "post",
+                q: "index",
+                json: 1,
+                limit: 100,
+                user_id: R34_USERID,
+                api_key: R34_API_KEY
+            },
+            timeout: 10000
+        })
+
+        const posts = Array.isArray(resp.data) ? resp.data : []
+        if (!Array.isArray(resp.data)) {
+            console.debug('r34: non-array response:', resp.data)
+        }
+        if (!posts.length) {
+            await interaction.editReply("No posts found.")
+            return
+        }
+
+        // Prefer still images only (skip gifs/videos). Filter posts by file extension.
+        const getUrlFromPost = (p: any) => p.file_url || p.sample_url || p.preview_url || p.jpeg_url || p.image
+        const stillExts = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp"])
+
+        const stillPosts = posts.filter((p: any) => {
+            const u = getUrlFromPost(p)
+            if (!u) return false
+            try {
+                const ext = path.extname(new URL(u).pathname).toLowerCase()
+                return stillExts.has(ext)
+            } catch {
+                return false
+            }
+        })
+
+        if (stillPosts.length === 0) {
+            await interaction.editReply("No still-image posts found. Try again later.")
+            return
+        }
+
+        const post = stillPosts[Math.floor(Math.random() * stillPosts.length)]
+        const url = getUrlFromPost(post)
+
+        if (!url) {
+            await interaction.editReply("Found a post but no image URL was available.")
+            return
+        }
+
+        // Download the still image and send it as a spoiler attachment so Discord will blur it
+        try {
+            const imageResp = await axios.get(url, { responseType: "arraybuffer", timeout: 20000 })
+            const buf = Buffer.from(imageResp.data)
+            const base = path.basename(new URL(url).pathname) || "image.jpg"
+            const filename = `SPOILER_${base}`
+
+            await interaction.editReply({ content: "# TW: NSFW Content", files: [{ attachment: buf, name: filename }] })
+        } catch (err) {
+            console.error('r34 image download error:', err)
+            await interaction.editReply("Failed to download the image. Sending the URL instead: " + url)
+        }
+    } catch (error) {
+        console.error("r34 command error:", error)
+        await interaction.editReply("Failed to retrieve a post. Try again later.")
+    }
+}

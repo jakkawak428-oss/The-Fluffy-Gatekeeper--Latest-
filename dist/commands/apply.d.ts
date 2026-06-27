@@ -1,0 +1,4 @@
+import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
+export declare const command: SlashCommandBuilder;
+export declare function execute(interaction: ChatInputCommandInteraction): Promise<void>;
+//# sourceMappingURL=apply.d.ts.map

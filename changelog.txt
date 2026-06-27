@@ -26,3 +26,8 @@ The Fluffy Gatekeeper 1.2.2
 The Fluffy Gatekeeper 1.2.3
     Added "/archive" command, which moves the current channel to the FFF Channel Archive category. (Staff only)
     Added "/restore" command, which restores a channel from the archive to a specified category. (Staff only)
+
+The Fluffy Gatekeeper 1.2.7
+    When a specific member joins or leaves, they'll get a special message. (Karly, Eli, etc.)
+    Added "/role" command, for adding or removing a role from a user. Staff only.
+    Logging system added.

